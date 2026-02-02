@@ -1,16 +1,12 @@
-# scanner
+# Scanner App - Flutter
+Aplikasi pemindai QR & Barcode otomatis (Continuous Scan) dengan fitur riwayat dan ekspor data.
 
-A new Flutter project.
+## Fitur Unggulan:
+- **Continuous Scan**: Scan banyak item sekaligus tanpa kembali ke menu utama.
+- **Duplicate Prevention**: Memberi peringatan (suara & getar) jika item sudah terscan.
+- **Smart Feedback**: Suara dan getar berbeda untuk item baru vs item duplikat.
+- **Local History**: Data tersimpan aman di aplikasi.
+- **Export to TXT**: Kirim hasil scan dalam format file teks.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Developer
+Dibuat oleh **Ach Syarif**
