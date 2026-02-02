@@ -7,6 +7,9 @@ import 'dart:convert';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// IMPORT WAJIB UNTUK SUARA DAN GETAR:
+import 'package:audioplayers/audioplayers.dart';
+import 'package:vibration/vibration.dart';
 
 void main() {
   runApp(const MaterialApp(
@@ -15,10 +18,9 @@ void main() {
   ));
 }
 
-// --- HALAMAN SPLASH SCREEN ---
+// --- SPLASH SCREEN ---
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
-
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
@@ -27,13 +29,9 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Durasi Splash Screen 3 detik sebelum ke History
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const HistoryPage()),
-        );
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HistoryPage()));
       }
     });
   }
@@ -41,29 +39,14 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.blueAccent, // Warna latar splash screen
+      backgroundColor: Colors.blueAccent,
       body: Center(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center, // Teks tepat di tengah
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              "Scanner App",
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 8), // Jarak kecil antara teks atas dan bawah
-            const Text(
-              "Dev Ach Syarif",
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.white70,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
+            const Text("Scanner App", style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white)),
+            const SizedBox(height: 8),
+            const Text("Dev Ach Syarif", style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 40),
             const CircularProgressIndicator(color: Colors.white),
           ],
@@ -73,7 +56,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 
-// --- HALAMAN HISTORY (DENGAN PENYIMPANAN) ---
+// --- HALAMAN HISTORY ---
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
   @override
@@ -109,16 +92,16 @@ class _HistoryPageState extends State<HistoryPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Hapus Riwayat?"),
-        content: const Text("Data ini akan dihapus secara permanen."),
+        content: const Text("Data akan dihapus permanen."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("BATAL")),
           TextButton(
-              onPressed: () {
-                setState(() => scanHistory.removeAt(index));
-                _saveData();
-                Navigator.pop(context);
-              },
-              child: const Text("HAPUS", style: TextStyle(color: Colors.red))
+            onPressed: () {
+              setState(() => scanHistory.removeAt(index));
+              _saveData();
+              Navigator.pop(context);
+            },
+            child: const Text("HAPUS", style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -138,9 +121,9 @@ class _HistoryPageState extends State<HistoryPage> {
           return ListTile(
             leading: const Icon(Icons.history),
             title: Text("Waktu: ${item['timestamp']}"),
-            subtitle: Text("Total Item: ${item['data'].length}"),
+            subtitle: Text("Total: ${item['data'].length} item"),
             trailing: IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
               onPressed: () => _confirmDelete(index),
             ),
             onTap: () => _showDetail(item),
@@ -166,21 +149,19 @@ class _HistoryPageState extends State<HistoryPage> {
       context: context,
       builder: (context) => Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Hasil Scan", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                ElevatedButton.icon(
-                    onPressed: () => exportToTxt(List<String>.from(item['data']), item['timestamp']),
-                    icon: const Icon(Icons.download),
-                    label: const Text("Export")
+                const Text("Detail Scan", style: TextStyle(fontWeight: FontWeight.bold)),
+                ElevatedButton(
+                  onPressed: () => exportToTxt(List<String>.from(item['data']), item['timestamp']),
+                  child: const Text("Export"),
                 ),
               ],
             ),
           ),
-          const Divider(),
           Expanded(
             child: ListView(children: (item['data'] as List).map((e) => ListTile(title: Text(e.toString()))).toList()),
           ),
@@ -190,7 +171,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 }
 
-// --- HALAMAN SCANNER (SAFE AREA & CONTINUOUS SCAN) ---
+// --- HALAMAN SCANNER (FIX AUDIO & VIBRATION) ---
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key});
   @override
@@ -200,11 +181,54 @@ class ScannerPage extends StatefulWidget {
 class _ScannerPageState extends State<ScannerPage> {
   List<String> currentScanned = [];
   bool isCooldown = false;
+  final AudioPlayer _audioPlayer = AudioPlayer(); // Player Inisialisasi
+
+  @override
+  void initState() {
+    super.initState();
+    // PENTING: Beri tahu player bahwa file ada di folder sounds
+    _audioPlayer.setReleaseMode(ReleaseMode.release);
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  // Fungsi Feedback Suara & Getar
+  void _playFeedback(bool isDuplicate) async {
+    try {
+      if (isDuplicate) {
+        // Langsung panggil nama filenya saja tanpa assets/
+        await _audioPlayer.play(AssetSource('sounds/duplicate.wav'));
+        Vibration.vibrate(duration: 500);
+      } else {
+        await _audioPlayer.play(AssetSource('sounds/success.wav'));
+        Vibration.vibrate(duration: 100);
+      }
+    } catch (e) {
+      debugPrint("Gagal: $e");
+    }
+  }
+
+  void _processCode(String code) {
+    if (currentScanned.contains(code)) {
+      _playFeedback(true);
+      Fluttertoast.showToast(msg: "Sudah terscan!", backgroundColor: Colors.orange);
+    } else {
+      setState(() => currentScanned.add(code));
+      _playFeedback(false);
+      Fluttertoast.showToast(msg: "Terscan: $code", backgroundColor: Colors.green);
+    }
+    isCooldown = true;
+    Future.delayed(const Duration(milliseconds: 1500), () => isCooldown = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea( // Perbaikan agar tombol tidak tertutup navigasi HP
+      body: SafeArea(
         child: Stack(
           children: [
             MobileScanner(
@@ -240,24 +264,13 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
     );
   }
-
-  void _processCode(String code) {
-    if (currentScanned.contains(code)) {
-      Fluttertoast.showToast(msg: "Sudah terscan!", backgroundColor: Colors.orange);
-    } else {
-      setState(() => currentScanned.add(code));
-      Fluttertoast.showToast(msg: "Terscan: $code", backgroundColor: Colors.green);
-    }
-    isCooldown = true;
-    Future.delayed(const Duration(milliseconds: 1500), () => isCooldown = false);
-  }
 }
 
+// --- FUNGSI EXPORT ---
 Future<void> exportToTxt(List<String> codes, String timestamp) async {
   final directory = await getTemporaryDirectory();
-  final String fileName = "Scan_${timestamp.replaceAll(':', '-')}.txt";
-  final file = File('${directory.path}/$fileName');
+  final file = File('${directory.path}/Scan_${timestamp.replaceAll(':', '-')}.txt');
   String content = "HASIL SCAN - $timestamp\nTotal: ${codes.length}\n\n" + codes.join("\n");
   await file.writeAsString(content);
-  Share.shareXFiles([XFile(file.path)], text: 'Hasil Scan $timestamp');
+  Share.shareXFiles([XFile(file.path)]);
 }
